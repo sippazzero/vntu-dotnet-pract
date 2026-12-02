@@ -1,0 +1,93 @@
+@CarService.Api_HostAddress = http://localhost:5087
+
+### List service categories
+GET {{CarService.Api_HostAddress}}/api/service-categories
+Accept: application/json
+
+### Get a category
+GET {{CarService.Api_HostAddress}}/api/service-categories/1
+Accept: application/json
+
+### Create a category
+POST {{CarService.Api_HostAddress}}/api/service-categories
+Content-Type: application/json
+
+{
+  "name": "Diagnostics",
+  "description": "Diagnostic services"
+}
+
+### Duplicate category name returns 409
+POST {{CarService.Api_HostAddress}}/api/service-categories
+Content-Type: application/json
+
+{
+  "name": "Diagnostics"
+}
+
+### Update a category
+PUT {{CarService.Api_HostAddress}}/api/service-categories/1
+Content-Type: application/json
+
+{
+  "name": "Maintenance",
+  "description": "Updated category description"
+}
+
+### List services in a category
+GET {{CarService.Api_HostAddress}}/api/service-categories/1/services
+Accept: application/json
+
+### List services
+GET {{CarService.Api_HostAddress}}/api/services
+Accept: application/json
+
+### Get a service
+GET {{CarService.Api_HostAddress}}/api/services/1
+Accept: application/json
+
+### Create a service
+POST {{CarService.Api_HostAddress}}/api/services
+Content-Type: application/json
+
+{
+  "serviceCategoryId": 1,
+  "code": "EN-099",
+  "name": "Engine inspection",
+  "price": 1200,
+  "normHours": 1.5
+}
+
+### Duplicate service code returns 409
+POST {{CarService.Api_HostAddress}}/api/services
+Content-Type: application/json
+
+{
+  "serviceCategoryId": 1,
+  "code": "EN-001",
+  "name": "Duplicate code test",
+  "price": 100,
+  "normHours": 1
+}
+
+### Update a service
+PUT {{CarService.Api_HostAddress}}/api/services/1
+Content-Type: application/json
+
+{
+  "serviceCategoryId": 1,
+  "code": "EN-001",
+  "name": "Updated service",
+  "price": 1500,
+  "normHours": 2
+}
+
+### Not found
+GET {{CarService.Api_HostAddress}}/api/services/999999
+Accept: application/json
+
+### Delete a service
+DELETE {{CarService.Api_HostAddress}}/api/services/1
+
+### Delete a category
+DELETE {{CarService.Api_HostAddress}}/api/service-categories/1
