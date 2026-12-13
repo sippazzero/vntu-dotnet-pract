@@ -4,14 +4,18 @@ namespace CarService.Api.Services;
 
 public interface IServiceCatalog
 {
-    Task<IReadOnlyList<ServiceDto>> GetAllAsync(CancellationToken cancellationToken);
-    Task<ServiceDto?> GetByIdAsync(int id, CancellationToken cancellationToken);
-    Task<CatalogOperation<ServiceDto>> CreateAsync(
+    Task<PagedResult<ServiceListItemDto>> GetAllAsync(
+        ServiceQuery query,
+        CancellationToken cancellationToken);
+    Task<ServiceDetailsDto> GetByIdAsync(
+        int id,
+        CancellationToken cancellationToken);
+    Task<ServiceDetailsDto> CreateAsync(
         SaveServiceDto request,
         CancellationToken cancellationToken);
-    Task<CatalogOperation<bool>> UpdateAsync(
+    Task UpdateAsync(
         int id,
         SaveServiceDto request,
         CancellationToken cancellationToken);
-    Task<CatalogOperation<bool>> DeleteAsync(int id, CancellationToken cancellationToken);
+    Task DeleteAsync(int id, CancellationToken cancellationToken);
 }

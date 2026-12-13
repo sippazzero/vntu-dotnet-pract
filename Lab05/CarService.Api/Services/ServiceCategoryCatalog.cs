@@ -1,4 +1,5 @@
 using CarService.Api.DTOs;
+using CarService.Api.Errors;
 using CarService.DAL.Data;
 using CarService.DAL.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -11,29 +12,43 @@ public sealed class ServiceCategoryCatalog : IServiceCategoryCatalog
 
     public ServiceCategoryCatalog(AppDbContext db) => _db = db;
 
-    public async Task<IReadOnlyList<ServiceCategoryDto>> GetAllAsync(CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<ServiceCategoryDto>> GetAllAsync(
+        CancellationToken cancellationToken) =>
         await _db.ServiceCategories
             .AsNoTracking()
             .OrderBy(category => category.Name)
-            .Select(category => new ServiceCategoryDto(category.Id, category.Name, category.Description))
+            .Select(category => new ServiceCategoryDto(
+                category.Id,
+                category.Name,
+                category.Description))
             .ToListAsync(cancellationToken);
 
-    public async Task<ServiceCategoryDto?> GetByIdAsync(int id, CancellationToken cancellationToken) =>
-        await _db.ServiceCategories
+    public async Task<ServiceCategoryDto> GetByIdAsync(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        ServiceCategoryDto? category = await _db.ServiceCategories
             .AsNoTracking()
-            .Where(category => category.Id == id)
-            .Select(category => new ServiceCategoryDto(category.Id, category.Name, category.Description))
+            .Where(item => item.Id == id)
+            .Select(item => new ServiceCategoryDto(
+                item.Id,
+                item.Name,
+                item.Description))
             .FirstOrDefaultAsync(cancellationToken);
 
-    public async Task<CatalogOperation<ServiceCategoryDto>> CreateAsync(
+        return category ?? throw new NotFoundException("Категорія послуг", id);
+    }
+
+    public async Task<ServiceCategoryDto> CreateAsync(
         SaveServiceCategoryDto request,
         CancellationToken cancellationToken)
     {
         string name = request.Name.Trim();
-        if (await _db.ServiceCategories.AnyAsync(category => category.Name == name, cancellationToken))
+        if (await _db.ServiceCategories.AnyAsync(
+                category => category.Name == name,
+                cancellationToken))
         {
-            return CatalogOperation<ServiceCategoryDto>.Conflict(
-                $"Категорія з назвою «{name}» уже існує.");
+            throw new ConflictException($"Категорія з назвою «{name}» уже існує.");
         }
 
         ServiceCategory category = new()
@@ -44,10 +59,10 @@ public sealed class ServiceCategoryCatalog : IServiceCategoryCatalog
         _db.ServiceCategories.Add(category);
         await _db.SaveChangesAsync(cancellationToken);
 
-        return CatalogOperation<ServiceCategoryDto>.Success(ToDto(category));
+        return ToDto(category);
     }
 
-    public async Task<CatalogOperation<bool>> UpdateAsync(
+    public async Task UpdateAsync(
         int id,
         SaveServiceCategoryDto request,
         CancellationToken cancellationToken)
@@ -56,7 +71,7 @@ public sealed class ServiceCategoryCatalog : IServiceCategoryCatalog
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (category is null)
         {
-            return CatalogOperation<bool>.NotFound();
+            throw new NotFoundException("Категорія послуг", id);
         }
 
         string name = request.Name.Trim();
@@ -64,36 +79,36 @@ public sealed class ServiceCategoryCatalog : IServiceCategoryCatalog
                 item => item.Id != id && item.Name == name,
                 cancellationToken))
         {
-            return CatalogOperation<bool>.Conflict($"Категорія з назвою «{name}» уже існує.");
+            throw new ConflictException($"Категорія з назвою «{name}» уже існує.");
         }
 
         category.Name = name;
         category.Description = NormalizeDescription(request.Description);
         await _db.SaveChangesAsync(cancellationToken);
-        return CatalogOperation<bool>.Success(true);
     }
 
-    public async Task<CatalogOperation<bool>> DeleteAsync(int id, CancellationToken cancellationToken)
+    public async Task DeleteAsync(int id, CancellationToken cancellationToken)
     {
         ServiceCategory? category = await _db.ServiceCategories
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (category is null)
         {
-            return CatalogOperation<bool>.NotFound();
+            throw new NotFoundException("Категорія послуг", id);
         }
 
-        if (await _db.Services.AnyAsync(service => service.ServiceCategoryId == id, cancellationToken))
+        if (await _db.Services.AnyAsync(
+                service => service.ServiceCategoryId == id,
+                cancellationToken))
         {
-            return CatalogOperation<bool>.Conflict(
+            throw new ConflictException(
                 "Неможливо видалити категорію, доки вона містить послуги.");
         }
 
         _db.ServiceCategories.Remove(category);
         await _db.SaveChangesAsync(cancellationToken);
-        return CatalogOperation<bool>.Success(true);
     }
 
-    public async Task<CatalogOperation<IReadOnlyList<ServiceDto>>> GetServicesAsync(
+    public async Task<IReadOnlyList<ServiceDto>> GetServicesAsync(
         int id,
         CancellationToken cancellationToken)
     {
@@ -101,10 +116,10 @@ public sealed class ServiceCategoryCatalog : IServiceCategoryCatalog
             .AnyAsync(category => category.Id == id, cancellationToken);
         if (!categoryExists)
         {
-            return CatalogOperation<IReadOnlyList<ServiceDto>>.NotFound();
+            throw new NotFoundException("Категорія послуг", id);
         }
 
-        IReadOnlyList<ServiceDto> services = await _db.Services
+        return await _db.Services
             .AsNoTracking()
             .Where(service => service.ServiceCategoryId == id)
             .OrderBy(service => service.Code)
@@ -117,8 +132,6 @@ public sealed class ServiceCategoryCatalog : IServiceCategoryCatalog
                 service.Price,
                 service.NormHours))
             .ToListAsync(cancellationToken);
-
-        return CatalogOperation<IReadOnlyList<ServiceDto>>.Success(services);
     }
 
     private static ServiceCategoryDto ToDto(ServiceCategory category) =>

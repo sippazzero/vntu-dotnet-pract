@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using CarService.Api.Middleware;
 using CarService.Api.Services;
 using CarService.DAL.Data;
 using Microsoft.Data.Sqlite;
@@ -26,10 +27,12 @@ internal static class Program
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         builder.Services.AddOpenApi();
         builder.Services.AddProblemDetails();
+        builder.Services.AddExceptionHandler<AppExceptionHandler>();
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite(connectionString.ToString()));
         builder.Services.AddScoped<IServiceCategoryCatalog, ServiceCategoryCatalog>();
         builder.Services.AddScoped<IServiceCatalog, ServiceCatalog>();
+        builder.Services.AddScoped<IWorkOrderCatalog, WorkOrderCatalog>();
 
         WebApplication app = builder.Build();
         app.UseExceptionHandler();
