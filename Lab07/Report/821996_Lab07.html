@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang=""uk"">
+<head>
+<meta charset=""utf-8"">
+<title>Практична робота №7</title>
+<style>
+@page { size: A4; margin: 2cm; }
+body { font-family: 'Times New Roman', serif; font-size: 14pt; line-height: 1.5; margin: 0; }
+.title-page { page-break-after: always; min-height: 24cm; display:flex; flex-direction:column; justify-content:space-between; text-align:center; }
+.title-page .top { margin-top: 1cm; }
+.title-page .mid { margin-top: 5cm; }
+.title-page .bottom { margin-bottom: 1cm; }
+h1,h2 { font-size:14pt; text-align:center; font-weight:bold; margin:0 0 12pt; }
+h2 { margin-top:18pt; }
+p { text-align:justify; margin:0 0 10pt; }
+ul { margin:0 0 10pt 1cm; padding-left:0; }
+li { margin-bottom:4pt; }
+table { width:100%; border-collapse:collapse; margin:10pt 0 14pt; font-size:11pt; }
+th,td { border:1px solid #000; padding:4pt; vertical-align:top; }
+th { font-weight:bold; text-align:center; }
+pre { font-family:'Courier New', monospace; font-size:9pt; line-height:1.15; white-space:pre-wrap; margin:0 0 12pt; }
+figure { margin:12pt 0 18pt; text-align:center; break-inside:avoid; }
+figure img { max-width:100%; height:auto; }
+figcaption { margin-top:6pt; font-size:12pt; }
+.page-break { page-break-before:always; }
+.repo { word-break:break-all; }
+</style>
+</head>
+<body>
+<div class=""title-page"">
+  <div class=""top"">Міністерство освіти і науки України<br>Вінницький національний технічний університет<br>Факультет інформаційних технологій та комп’ютерної інженерії<br>Кафедра ПРОГРАМНОГО ЗАБЕЗПЕЧЕННЯ</div>
+  <div class=""mid""><h1>Практична робота №7</h1><p>з дисципліни «Розробка проєктів засобами платформи .NET»</p><p>Тема: «Автентифікація та авторизація: JWT і ролі»</p><p>Варіант 3 — Автосервіс</p></div>
+  <div class=""bottom""><p>Виконав: ст. гр. 2ПІ-24б Кулика М.М.<br>Прийняв: асистент Позір М.Ю.</p><p>Вінниця – 2026</p></div>
+</div>
+<div class=""page-break""></div>
+<h1>Практична робота №7</h1>
+<h2>Тема, мета та варіант</h2>
+<p>Тема: «Автентифікація та авторизація: JWT і ролі».</p>
+<p>Мета: навчитися реалізовувати JWT-автентифікацію, хешувати паролі, розмежовувати доступ за ролями й політиками, перевіряти власника замовлення та повертає 401/403 у форматі ProblemDetails.</p>
+<p>Варіант 3 — Автосервіс.</p>
+<h2>1. Реалізований функціонал</h2>
+<p>API продовжує ПР №6 у тому самому репозиторії та використовує data kit EF Core/SQLite. Реалізовано реєстрацію, вхід, JWT, PasswordHasher, політики AdminOnly/StaffOnly, адмінстрування користувачів і перевірку власника замовлення.</p>
+<ul>
+<li>Реєстрація створює User ролі Customer і Client одним SaveChangesAsync.</li>
+<li>Вхід перевіряє PasswordHasher і повертає однакову 401-відповідь для невідомого email і неправильного пароля.</li>
+<li>JWT містить sub, email, role, iss, aud та exp; термін дії — 60 хвилин.</li>
+<li>Каталог читають усі, змінюють лише Admin.</li>
+<li>Customer бачить і змінює лише свої замовлення; Staff/Admin — усі.</li>
+<li>Додавати роботи до замовлення може лише Staff/Admin.</li>
+<li>401/403 повертаються у форматі RFC 7807 ProblemDetails.</li>
+</ul>
+<h2>2. Таблиця доступу</h2>
+<table><thead><tr><th>Можливість</th><th>Без токена</th><th>Customer</th><th>Staff</th><th>Admin</th></tr></thead><tbody><tr><td>Читати каталог</td><td>✔</td><td>✔</td><td>✔</td><td>✔</td></tr><tr><td>Змінювати каталог</td><td>401</td><td>403</td><td>403</td><td>✔</td></tr><tr><td>Створити замовлення</td><td>401</td><td>для себе</td><td>для будь-якого</td><td>для будь-якого</td></tr><tr><td>Читати замовлення</td><td>401</td><td>лише свої</td><td>усі</td><td>усі</td></tr><tr><td>Додати/змінити/видалити роботи</td><td>401</td><td>403</td><td>✔</td><td>✔</td></tr><tr><td>Скасувати замовлення</td><td>401</td><td>своє</td><td>усі</td><td>усі</td></tr><tr><td>start/complete/pay</td><td>401</td><td>403</td><td>✔</td><td>✔</td></tr><tr><td>GET /api/clients</td><td>401</td><td>403</td><td>✔</td><td>✔</td></tr><tr><td>GET /api/me та /api/me/work-orders</td><td>401</td><td>✔</td><td>✔</td><td>✔</td></tr><tr><td>GET/PUT /api/users</td><td>401</td><td>403</td><td>403</td><td>✔</td></tr></tbody></table>
+<h2>3. Таблиця ендпоінтів</h2>
+<table><thead><tr><th>Метод</th><th>Маршрут</th><th>Доступ</th><th>Результат</th></tr></thead><tbody><tr><td>POST</td><td>/api/auth/register</td><td>Anonymous</td><td>201 / 409</td></tr><tr><td>POST</td><td>/api/auth/login</td><td>Anonymous</td><td>200 / 401</td></tr><tr><td>GET</td><td>/api/me</td><td>Any token</td><td>200 / 401</td></tr><tr><td>GET</td><td>/api/users</td><td>AdminOnly</td><td>200 / 401 / 403</td></tr><tr><td>PUT</td><td>/api/users/{id}/role</td><td>AdminOnly</td><td>204 / 409</td></tr><tr><td>GET</td><td>/api/clients</td><td>StaffOnly</td><td>200 / 401 / 403</td></tr><tr><td>GET</td><td>/api/clients/{id}/work-orders</td><td>StaffOnly</td><td>200 / 404</td></tr><tr><td>GET</td><td>/api/me/work-orders</td><td>Any token</td><td>200</td></tr><tr><td>GET</td><td>/api/work-orders</td><td>Any token</td><td>200 / 403</td></tr><tr><td>GET</td><td>/api/work-orders/{id}</td><td>Owner / Staff+</td><td>200 / 403 / 404</td></tr><tr><td>POST</td><td>/api/work-orders</td><td>Any token</td><td>201 / 400 / 403</td></tr><tr><td>POST</td><td>/api/work-orders/{id}/services</td><td>StaffOnly</td><td>201 / 403</td></tr><tr><td>POST</td><td>/api/work-orders/{id}/cancel</td><td>Owner / Staff+</td><td>204 / 403</td></tr><tr><td>GET</td><td>/api/services</td><td>Anonymous</td><td>200</td></tr><tr><td>POST</td><td>/api/services</td><td>AdminOnly</td><td>201 / 401 / 403</td></tr></tbody></table>
+<h2>4. Структура рішення</h2>
+<ul>
+<li>CarService.Api/Auth — JwtOptions, AppClaims, Policies, TokenService і BearerSecuritySchemeTransformer.</li>
+<li>CarService.Api/Controllers — AuthController, MeController, UsersController, ClientsController та захищений WorkOrdersController.</li>
+<li>CarService.Api/DTOs — AuthDtos, UserDtos, ClientDtos та зміни WorkOrderDtos.</li>
+<li>CarService.Api/Middleware — AppExceptionHandler з відображенням ForbiddenException на 403.</li>
+<li>CarService.DAL — сутності User, Role, Client, RefreshToken та AppDbContext.</li>
+<li>CarService.Api.Tests — тестові перевірки JWT-клеймів і ролей.</li>
+</ul>
+<h2>5. Розкодований payload JWT</h2>
+<p>Для customer@example.com payload містить sub=3, email=customer@example.com, role=Customer, iss=CarService.Api, aud=CarService.Client, exp та iat. sub — id користувача, email/role — дані для автентифікації й авторизації, iss/aud — видавець і отримувач, exp — час завершення.</p>
+<pre>{&#10;  &quot;sub&quot;: &quot;3&quot;,&#10;  &quot;email&quot;: &quot;customer@example.com&quot;,&#10;  &quot;role&quot;: &quot;Customer&quot;,&#10;  &quot;iss&quot;: &quot;CarService.Api&quot;,&#10;  &quot;aud&quot;: &quot;CarService.Client&quot;,&#10;  &quot;exp&quot;: 1797170263&#10;}</pre>
+<h2>6. Лістинг TokenService</h2>
+<pre>using System.Security.Claims;
+using System.Text;
+using CarService.Api.DTOs;
+using CarService.DAL.Entities;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace CarService.Api.Auth;
+
+public sealed class TokenService(IOptions&lt;JwtOptions&gt; options)
+{
+    private readonly JwtOptions _options = options.Value;
+    private readonly JsonWebTokenHandler _handler = new();
+
+    public TokenDto CreateToken(User user)
+    {
+        DateTime expiresAt = DateTime.UtcNow.AddMinutes(_options.ExpiresMinutes);
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Key));
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Issuer = _options.Issuer,
+            Audience = _options.Audience,
+            Expires = expiresAt,
+            Subject = new ClaimsIdentity(
+            [
+                new Claim(AppClaims.UserId, user.Id.ToString()),
+                new Claim(AppClaims.Email, user.Email),
+                new Claim(AppClaims.Role, user.Role.Name)
+            ]),
+            SigningCredentials = new SigningCredentials(
+                key,
+                SecurityAlgorithms.HmacSha256)
+        };
+
+        return new TokenDto(_handler.CreateToken(descriptor), expiresAt);
+    }
+}</pre>
+<h2>7. Лістинг AuthController</h2>
+<pre>using CarService.Api.Auth;
+using CarService.Api.DTOs;
+using CarService.Api.Errors;
+using CarService.DAL.Data;
+using CarService.DAL.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace CarService.Api.Controllers;
+
+/// &lt;summary&gt;Р&#160;Р&#181;С”СЃС‚СЂСѓС” РєРѕСЂРёСЃС‚СѓРІР&#176;С‡С–РІ С– РІРёРґР&#176;С” JWT-С‚РѕРєР&#181;РЅРё.&lt;/summary&gt;
+[ApiController]
+[Route(&quot;api/auth&quot;)]
+public sealed class AuthController(
+    AppDbContext db,
+    IPasswordHasher&lt;User&gt; passwordHasher,
+    TokenService tokens) : ControllerBase
+{
+    /// &lt;summary&gt;Р&#160;Р&#181;С”СЃС‚СЂСѓС” РЅРѕРІРѕРіРѕ РєР&#187;С–С”РЅС‚Р&#176; Р&#183; СЂРѕР&#187;Р&#187;СЋ Customer.&lt;/summary&gt;
+    [HttpPost(&quot;register&quot;)]
+    [ProducesResponseType&lt;MeDto&gt;(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task&lt;ActionResult&lt;MeDto&gt;&gt; Register(
+        RegisterDto request,
+        CancellationToken cancellationToken)
+    {
+        string email = request.Email.Trim().ToLowerInvariant();
+        if (await db.Users.AnyAsync(
+                user =&gt; user.Email == email,
+                cancellationToken))
+        {
+            throw new ConflictException($&quot;РљРѕСЂРёСЃС‚СѓРІР&#176;С‡ Р&#183; email {email} СѓР&#182;Р&#181; С–СЃРЅСѓС”.&quot;);
+        }
+
+        Role role = await db.Roles.FirstAsync(
+            item =&gt; item.Name == RoleNames.Customer,
+            cancellationToken);
+        var user = new User
+        {
+            Email = email,
+            RoleId = role.Id,
+            CreatedAt = DateTime.UtcNow
+        };
+        user.PasswordHash =
+            passwordHasher.HashPassword(user, request.Password);
+
+        var client = new Client
+        {
+            FullName = request.FullName.Trim(),
+            Phone = request.Phone.Trim(),
+            User = user
+        };
+        db.Clients.Add(client);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return Created(
+            &quot;/api/me&quot;,
+            new MeDto(
+                user.Id,
+                user.Email,
+                role.Name,
+                client.Id,
+                client.FullName));
+    }
+
+    /// &lt;summary&gt;РџР&#181;СЂР&#181;РІС–СЂСЏС” email С– РїР&#176;СЂРѕР&#187;СЊ С‚Р&#176; РІРёРґР&#176;С” JWT-С‚РѕРєР&#181;РЅ.&lt;/summary&gt;
+    [HttpPost(&quot;login&quot;)]
+    [ProducesResponseType&lt;TokenDto&gt;(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task&lt;ActionResult&lt;TokenDto&gt;&gt; Login(
+        LoginDto request,
+        CancellationToken cancellationToken)
+    {
+        string email = request.Email.Trim().ToLowerInvariant();
+        User? user = await db.Users
+            .Include(item =&gt; item.Role)
+            .FirstOrDefaultAsync(
+                item =&gt; item.Email == email,
+                cancellationToken);
+
+        if (user is null ||
+            !user.IsActive ||
+            passwordHasher.VerifyHashedPassword(
+                user,
+                user.PasswordHash,
+                request.Password) == PasswordVerificationResult.Failed)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: &quot;РќР&#181; РІРґР&#176;Р&#187;РѕСЃСЏ СѓРІС–Р№С‚Рё&quot;,
+                detail: &quot;РќР&#181;РїСЂР&#176;РІРёР&#187;СЊРЅРёР№ email Р&#176;Р&#177;Рѕ РїР&#176;СЂРѕР&#187;СЊ.&quot;);
+        }
+
+        return tokens.CreateToken(user);
+    }
+}</pre>
+<h2>8. Зміни в Program.cs</h2>
+<pre>using System.Text;
+using System.Text.Json.Serialization;
+using CarService.Api.Auth;
+using CarService.Api.Middleware;
+using CarService.Api.Services;
+using CarService.DAL.Data;
+using CarService.DAL.Entities;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Scalar.AspNetCore;
+
+namespace CarService.Api;
+
+internal static class Program
+{
+    public static void Main(string[] args)
+    {
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+        string configuredConnectionString = builder.Configuration.GetConnectionString(&quot;CarService&quot;)
+            ?? throw new InvalidOperationException(&quot;Connection string &#39;CarService&#39; is not configured.&quot;);
+        SqliteConnectionStringBuilder connectionString = new(configuredConnectionString)
+        {
+            DataSource = Path.GetFullPath(
+                new SqliteConnectionStringBuilder(configuredConnectionString).DataSource,
+                builder.Environment.ContentRootPath)
+        };
+
+        JwtOptions jwt = builder.Configuration
+            .GetSection(JwtOptions.SectionName)
+            .Get&lt;JwtOptions&gt;() ?? new JwtOptions();
+        if (Encoding.UTF8.GetByteCount(jwt.Key) &lt; 32)
+        {
+            throw new InvalidOperationException(
+                &quot;Jwt:Key РЅР&#181; Р&#183;Р&#176;РґР&#176;РЅРѕ Р&#176;Р&#177;Рѕ РІС–РЅ РєРѕСЂРѕС‚С€РёР№ Р&#183;Р&#176; 32 Р&#177;Р&#176;Р№С‚Рё. РџР&#181;СЂР&#181;РІС–СЂС‚Р&#181; User Secrets.&quot;);
+        }
+
+        builder.Services.Configure&lt;JwtOptions&gt;(
+            builder.Configuration.GetSection(JwtOptions.SectionName));
+        builder.Services.AddSingleton&lt;TokenService&gt;();
+        builder.Services.AddSingleton&lt;
+            IPasswordHasher&lt;User&gt;,
+            PasswordHasher&lt;User&gt;&gt;();
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =&gt;
+            {
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = jwt.Issuer,
+                    ValidAudience = jwt.Audience,
+                    IssuerSigningKey =
+                        new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+                    NameClaimType = AppClaims.Email,
+                    RoleClaimType = AppClaims.Role
+                };
+            });
+        builder.Services.AddAuthorizationBuilder()
+            .AddPolicy(
+                Policies.AdminOnly,
+                policy =&gt; policy.RequireRole(RoleNames.Admin))
+            .AddPolicy(
+                Policies.StaffOnly,
+                policy =&gt; policy.RequireRole(
+                    RoleNames.Admin,
+                    RoleNames.Staff));
+
+        builder.Services.AddControllers()
+            .AddJsonOptions(options =&gt;
+                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        builder.Services.AddOpenApi(options =&gt;
+            options.AddDocumentTransformer&lt;BearerSecuritySchemeTransformer&gt;());
+        builder.Services.AddProblemDetails();
+        builder.Services.AddExceptionHandler&lt;AppExceptionHandler&gt;();
+        builder.Services.AddDbContext&lt;AppDbContext&gt;(options =&gt;
+            options.UseSqlite(connectionString.ToString()));
+        builder.Services.AddScoped&lt;IServiceCategoryCatalog, ServiceCategoryCatalog&gt;();
+        builder.Services.AddScoped&lt;IServiceCatalog, ServiceCatalog&gt;();
+        builder.Services.AddScoped&lt;IWorkOrderCatalog, WorkOrderCatalog&gt;();
+
+        WebApplication app = builder.Build();
+        app.UseExceptionHandler();
+        app.UseStatusCodePages();
+
+        if (app.Environment.IsDevelopment())
+        {
+            app.MapOpenApi();
+            app.MapScalarApiReference(options =&gt;
+                options.AddPreferredSecuritySchemes([&quot;Bearer&quot;]));
+        }
+
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapControllers();
+        app.Run();
+    }
+}</pre>
+<h2>9. Допоміжні методи власника</h2>
+<pre>private async Task&lt;int?&gt; FindCurrentClientIdAsync(CancellationToken ct)&#10;{&#10;    int userId = User.GetUserId();&#10;    return await _db.Clients&#10;        .Where(client =&gt; client.UserId == userId)&#10;        .Select(client =&gt; (int?)client.Id)&#10;        .FirstOrDefaultAsync(ct);&#10;}&#10;&#10;private async Task&lt;int?&gt; GetOwnClientIdAsync(CancellationToken ct)&#10;{&#10;    if (User.IsStaff()) return null;&#10;    return await FindCurrentClientIdAsync(ct)&#10;        ?? throw new ForbiddenException(&quot;Обліковий запис не має профілю клієнта.&quot;);&#10;}&#10;&#10;private async Task EnsureOwnerAsync(int clientId, CancellationToken ct)&#10;{&#10;    int? ownClientId = await GetOwnClientIdAsync(ct);&#10;    if (ownClientId.HasValue &amp;&amp; ownClientId.Value != clientId)&#10;        throw new ForbiddenException(&quot;Замовлення належить іншому клієнту.&quot;);&#10;}</pre>
+<h2>10. Перевірка в Scalar</h2>
+<p>Для перевірки використано Scalar API Reference. Нижче наведено сценарії успішного входу, помилок 401/403, рольових прав і граничного випадку варіанта.</p>
+<figure><img src=""screenshots/login-success.png""><figcaption>Рисунок 1 — успішний вхід customer@example.com.</figcaption></figure>
+<figure><img src=""screenshots/login-401.png""><figcaption>Рисунок 2 — 401 для неправильного пароля.</figcaption></figure>
+<figure><img src=""screenshots/work-orders-401.png""><figcaption>Рисунок 3 — 401 без токена на захищеному ендпоінті.</figcaption></figure>
+<figure><img src=""screenshots/catalog-customer-403.png""><figcaption>Рисунок 4 — Customer отримує 403 на зміну каталогу.</figcaption></figure>
+<figure><img src=""screenshots/catalog-staff-200.png""><figcaption>Рисунок 5 — Staff отримує 200 на читання каталогу.</figcaption></figure>
+<figure><img src=""screenshots/customer2-work-order-1-403.png""><figcaption>Рисунок 6 — customer2 отримує 403 на чуже замовлення.</figcaption></figure>
+<figure><img src=""screenshots/me-work-orders-customer.png""><figcaption>Рисунок 7 — /api/me/work-orders для customer.</figcaption></figure>
+<figure><img src=""screenshots/me-work-orders-customer2.png""><figcaption>Рисунок 8 — /api/me/work-orders для customer2.</figcaption></figure>
+<figure><img src=""screenshots/boundary-customer-403.png""><figcaption>Рисунок 9 — Customer отримує 403 при додаванні роботи.</figcaption></figure>
+<figure><img src=""screenshots/boundary-staff-201.png""><figcaption>Рисунок 10 — Staff отримує 201 при додаванні роботи.</figcaption></figure>
+<h2>11. Репозиторій</h2>
+<p class=""repo"">GitHub: https://github.com/sippazzero/vntu-dotnet-pract</p>
+<h2>12. Висновки</h2>
+<p>У практичній роботі реалізовано JWT-автентифікацію, реєстрацію та вхід з PasswordHasher, ролі й політики, адмінстрування користувачів і перевірку власника замовлення. Під час перевірки підтверджено 401 без токена, 403 для недопустимих ролей і чужих записів, а також 200/201 для дозволених сценаріїв.</p>
+<h2>13. Контрольні питання</h2>
+<ol>
+<li>Автентифікація — хто це; авторизація — чи дозволено. 401 — не автентифіковано, 403 — заборонено.</li>
+<li>JWT складається з header.payload.signature; payload читається без ключа, але підмінити його без ключа неможливо.</li>
+<li>Старий токен містить стару роль до exp, тому нова роль діє після нового входу.</li>
+<li>Хеш не відновлюється; PasswordHasher додає сіль і PBKDF2 для повільного перебору.</li>
+<li>Однакове повідомлення login приховує наявність email.</li>
+<li>Ключ підпису в User Secrets; його власник може випустити довільний JWT.</li>
+<li>JwtBearer перевіряє підпис, issuer, audience і exp; Authentication має стояти перед Authorization.</li>
+<li>Політика централізує правила; AllowAnonymous перевизначає Authorize на класі.</li>
+<li>Middleware повертає порожній 401/403, тому UseStatusCodePages перетворює його на ProblemDetails.</li>
+<li>Власника перевіряють у контролері після завантаження ресурсу, бо політика не знає даних БД.</li>
+<li>IDOR — доступ до чужого запису за id; у роботі чужа операція повертає 403.</li>
+<li>Customer не передає clientId з тіла; профіль береться з sub-токена.</li>
+</ol>
+</body>
+</html>

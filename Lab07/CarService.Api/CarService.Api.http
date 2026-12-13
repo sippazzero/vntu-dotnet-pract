@@ -1,0 +1,146 @@
+@CarService.Api_HostAddress = http://localhost:5087
+
+### Paginated service catalog
+GET {{CarService.Api_HostAddress}}/api/services?page=1&pageSize=10&sortBy=price&desc=false
+Accept: application/json
+
+### Filter and sort services
+GET {{CarService.Api_HostAddress}}/api/services?categoryId=1&search=diagnostic&sortBy=normHours&desc=true&page=1&pageSize=5
+Accept: application/json
+
+### Service details
+GET {{CarService.Api_HostAddress}}/api/services/1
+Accept: application/json
+
+### Validation error (400)
+POST {{CarService.Api_HostAddress}}/api/services
+Content-Type: application/json
+
+{
+  "serviceCategoryId": 1,
+  "code": "bad",
+  "name": "A",
+  "price": 0,
+  "normHours": 50
+}
+
+### Missing category (404)
+POST {{CarService.Api_HostAddress}}/api/services
+Content-Type: application/json
+
+{
+  "serviceCategoryId": 999999,
+  "code": "ZZ-999",
+  "name": "Missing category",
+  "price": 100,
+  "normHours": 1
+}
+
+### Create service
+POST {{CarService.Api_HostAddress}}/api/services
+Content-Type: application/json
+
+{
+  "serviceCategoryId": 1,
+  "code": "EN-099",
+  "name": "Engine inspection",
+  "price": 1200,
+  "normHours": 1.5
+}
+
+### Update service
+PUT {{CarService.Api_HostAddress}}/api/services/1
+Content-Type: application/json
+
+{
+  "serviceCategoryId": 1,
+  "code": "EN-001",
+  "name": "Updated service",
+  "price": 1500,
+  "normHours": 2
+}
+
+### Delete service
+DELETE {{CarService.Api_HostAddress}}/api/services/1
+
+### List categories
+GET {{CarService.Api_HostAddress}}/api/service-categories
+Accept: application/json
+
+### Create category
+POST {{CarService.Api_HostAddress}}/api/service-categories
+Content-Type: application/json
+
+{
+  "name": "Diagnostics",
+  "description": "Diagnostic services"
+}
+
+### Category services
+GET {{CarService.Api_HostAddress}}/api/service-categories/1/services
+Accept: application/json
+
+### Paginated work orders
+GET {{CarService.Api_HostAddress}}/api/work-orders?page=1&pageSize=10&desc=true
+Accept: application/json
+
+### Filter work orders
+GET {{CarService.Api_HostAddress}}/api/work-orders?status=New&plateNumber=АВ1234ВК&page=1&pageSize=10
+Accept: application/json
+
+### Create work order
+POST {{CarService.Api_HostAddress}}/api/work-orders
+Content-Type: application/json
+
+{
+  "clientId": 1,
+  "carModel": "Toyota Corolla",
+  "plateNumber": "АВ1234ВК"
+}
+
+### Work-order details
+GET {{CarService.Api_HostAddress}}/api/work-orders/14
+Accept: application/json
+
+### Add service to work order
+POST {{CarService.Api_HostAddress}}/api/work-orders/14/services
+Content-Type: application/json
+
+{
+  "serviceId": 1,
+  "comment": "Inspect and report"
+}
+
+### Update work-order line
+PUT {{CarService.Api_HostAddress}}/api/work-orders/14/services/1
+Content-Type: application/json
+
+{
+  "comment": "Updated comment"
+}
+
+### Delete work-order line
+DELETE {{CarService.Api_HostAddress}}/api/work-orders/14/services/1
+
+### Start work order
+POST {{CarService.Api_HostAddress}}/api/work-orders/14/start
+
+### Complete work order
+POST {{CarService.Api_HostAddress}}/api/work-orders/14/complete
+
+### Pay work order
+POST {{CarService.Api_HostAddress}}/api/work-orders/14/pay
+
+### Cancel work order
+POST {{CarService.Api_HostAddress}}/api/work-orders/15/cancel
+
+### Invalid status transition (409)
+POST {{CarService.Api_HostAddress}}/api/work-orders/14/start
+
+### Line from another order (404)
+PUT {{CarService.Api_HostAddress}}/api/work-orders/15/services/1
+Content-Type: application/json
+
+{
+  "comment": "Wrong owner"
+}
