@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="CarService.Api.Tests/CarService.Api.Tests.csproj" />
+  <Project Path="CarService.Api/CarService.Api.csproj" />
+  <Project Path="CarService.BLL/CarService.BLL.csproj" />
+  <Project Path="CarService.DAL/CarService.DAL.csproj" />
+</Solution>
